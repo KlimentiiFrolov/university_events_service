@@ -6,14 +6,16 @@
 """
 
 from uuid import uuid5
+import pickle
 
 from pydantic import BaseModel
 
 from src.clients.rabbitmq import rabbit_publisher
 from src.core.logger import log
 from src.core.uow import UnitOfWork
-from src.schemas.messages import (
+from notification_contracts.messages import (
     EventNotificationData,
+    EventType,
     NotificationMessage,
     RegistrationNotificationData,
 )
@@ -36,26 +38,24 @@ async def send_message(
     event: DomainEvent,
     channel: str,
     recipient_ids: list[int],
-    data: BaseModel,
+    data: RegistrationNotificationData | EventNotificationData,
 ) -> None:
     if not recipient_ids:
         log.debug("Domain event %s id=%s has no recipients, skipped", event.type, event.id)
         return
 
     message = NotificationMessage(
-        # Стабилен при повторной обработке события и свой у каждого канала:
-        # inbox потребителя отсекает дубли, но не путает сообщения разных каналов
         message_id=uuid5(event.id, channel),
         event_id=event.id,
-        type=event.type,
+        type=EventType(event.type.value),
         occurred_at=event.occurred_at,
         recipient_ids=recipient_ids,
-        data=data.model_dump(mode="json"),
+        data=data,
     )
 
     await rabbit_publisher.publish(
         routing_key=event.type,
-        body=message.model_dump_json().encode(),
+        body=pickle.dumps(message),
         message_id=message.message_id,
     )
 

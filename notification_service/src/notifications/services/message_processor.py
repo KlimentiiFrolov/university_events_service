@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
+import pickle
 
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,7 +13,7 @@ from notifications.core.logger import log
 from notifications.models import Notification
 from notifications.repositories.inbox import InboxRepository
 from notifications.repositories.notifications import NotificationRepository
-from notifications.schemas.messages import NotificationMessage
+from notification_contracts.messages import NotificationMessage
 from notifications.services.notification_builder import build_notification
 
 
@@ -39,11 +40,16 @@ async def process_message(
     либо его можно безопасно обработать заново.
     """
     try:
-        message = NotificationMessage.model_validate_json(body)
-        content = build_notification(message)
-    except ValidationError as error:
-        log.error("Invalid message rejected: %s", error)
+        message = pickle.loads(body)
+    except Exception as error:
+        log.error("Invalid pickle message rejected: %s", error)
         return ProcessResult(ProcessStatus.INVALID)
+
+    if not isinstance(message, NotificationMessage):
+        log.error("Unexpected message type: %s", type(message))
+        return ProcessResult(ProcessStatus.INVALID)
+
+    content = build_notification(message)
 
     async with session_factory() as session, session.begin():
         if not await InboxRepository(session).add_if_new(message.message_id):
@@ -57,7 +63,7 @@ async def process_message(
                 type=message.type,
                 title=content.title,
                 text=content.text,
-                data=message.data,
+                data=message.data.model_dump(mode="json"),
             )
             for user_id in message.recipient_ids
         ])

@@ -13,10 +13,12 @@ ENV UV_NO_DEV=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml uv.lock* ./
+COPY api_service/pyproject.toml api_service/uv.lock* ./
 RUN uv sync --no-install-project
 
-COPY . /app
+COPY api_service/ /app/
+COPY notification_contracts/ /app/notification_contracts/
+
 RUN uv sync
 
 CMD ["uv", "run", "python", "main.py"]

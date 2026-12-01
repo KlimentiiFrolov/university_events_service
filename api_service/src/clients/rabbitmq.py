@@ -45,7 +45,7 @@ class RabbitPublisher:
             aio_pika.Message(
                 body=body,
                 message_id=str(message_id),
-                content_type="application/json",
+                content_type="application/x-python-pickle",
                 delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
             ),
             routing_key=routing_key,

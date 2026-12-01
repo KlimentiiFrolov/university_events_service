@@ -1,4 +1,4 @@
-import json
+import pickle
 from uuid import UUID, uuid4, uuid5
 
 import pytest
@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from src.core.uow import UnitOfWork
 from src.events import DomainEventType, EventBus
 from src.events.handlers import NOTIFICATIONS_CHANNEL, event_bus
-from src.schemas.messages import NotificationMessage
+from notification_contracts.messages import NotificationMessage
 from src.services.events import EventService
 from src.services.registrations import RegistrationService
 
@@ -18,7 +18,8 @@ class FakePublisher:
         self.published: list[tuple[str, NotificationMessage, UUID]] = []
 
     async def publish(self, routing_key: str, body: bytes, message_id: UUID) -> None:
-        message = NotificationMessage.model_validate(json.loads(body))
+        message = pickle.loads(body)
+        assert isinstance(message, NotificationMessage)
         self.published.append((routing_key, message, message_id))
 
 
@@ -121,8 +122,8 @@ async def test_event_updated_notifies_only_active_participants(
 
     _, message, _ = single_message(publisher)
     assert sorted(message.recipient_ids) == sorted([first.id, second.id])
-    assert message.data["changed_fields"] == ["location"]
-    assert message.data["location"] == event.location
+    assert message.data.changed_fields == ["location"]
+    assert message.data.event_title == "Lecture"
 
 
 async def test_event_updated_without_participants_publishes_nothing(

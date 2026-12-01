@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from notifications.schemas.messages import (
+from notification_contracts.messages import (
     EventNotificationData,
     EventType,
     NotificationMessage,
@@ -34,21 +34,22 @@ def build_notification(message: NotificationMessage) -> NotificationContent:
     """Заголовок и текст уведомления. Одинаковые для всех получателей сообщения."""
     match message.type:
         case EventType.REGISTRATION_CREATED:
-            data = RegistrationNotificationData.model_validate(message.data)
+            data = message.data
+
             return NotificationContent(
                 title="Новая запись на мероприятие",
                 text=f"{data.participant_name} записался(-ась) на «{data.event_title}».",
             )
 
         case EventType.REGISTRATION_CANCELLED:
-            data = RegistrationNotificationData.model_validate(message.data)
+            data = message.data
             return NotificationContent(
                 title="Отмена записи на мероприятие",
                 text=f"{data.participant_name} отменил(а) запись на «{data.event_title}».",
             )
 
         case EventType.EVENT_UPDATED:
-            data = EventNotificationData.model_validate(message.data)
+            data = message.data
             fields = ", ".join(FIELD_NAMES.get(field, field) for field in data.changed_fields)
             return NotificationContent(
                 title="Мероприятие изменено",
@@ -59,7 +60,7 @@ def build_notification(message: NotificationMessage) -> NotificationContent:
             )
 
         case EventType.EVENT_CANCELLED:
-            data = EventNotificationData.model_validate(message.data)
+            data = message.data
             return NotificationContent(
                 title="Мероприятие отменено",
                 text=(

@@ -64,7 +64,9 @@ services:
 
   # ----------------------------------------------------------- services ---
   api_service:
-    build: ./api_service
+    build:
+      context: .
+      dockerfile: api_service/Dockerfile
     expose:
       - "8000"
     depends_on:
@@ -93,7 +95,9 @@ services:
     networks: [ backend ]
 
   notification_service:
-    build: ./notification_service
+    build:
+      context: .
+      dockerfile: notification_service/Dockerfile
     ports:
       - "8001:8001"
     depends_on:
